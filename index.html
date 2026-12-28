@@ -28,6 +28,19 @@
   <form method="dialog" id="blatt-form"></form>
 </dialog>
 
+<dialog id="schnitt" class="schnitt" aria-labelledby="schnitt-titel">
+  <h2 id="schnitt-titel">Bild zuschneiden</h2>
+  <p>Zieh an den Ecken. Den Ausschnitt kannst du auch verschieben.</p>
+  <div class="schnitt-platz"><div class="schnitt-flaeche" id="schnitt-flaeche">
+    <div class="schnitt-bild"><img id="schnitt-bild" alt="" draggable="false"><div id="schnitt-schatten"></div></div>
+    <div id="schnitt-rahmen" tabindex="0" role="group" aria-label="Ausschnitt, mit den Pfeiltasten verschieben">
+      <button type="button" data-ecke="lo" aria-label="Ecke links oben"></button><button type="button" data-ecke="ro" aria-label="Ecke rechts oben"></button>
+      <button type="button" data-ecke="lu" aria-label="Ecke links unten"></button><button type="button" data-ecke="ru" aria-label="Ecke rechts unten"></button>
+    </div>
+  </div></div>
+  <div class="blatt-knoepfe"><button type="button" id="schnitt-fertig" class="haupt">Übernehmen</button><button type="button" id="schnitt-weg">Abbrechen</button></div>
+</dialog>
+
 <div id="meldung" class="meldung" role="status" hidden></div>
 
 <script src="laeden.js"></script>

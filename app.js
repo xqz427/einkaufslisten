@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 const SPEICHER = "einkaufslisten";
 
 /* ---------- Daten ----------
@@ -79,12 +79,13 @@ function fotoSetzen(k, blob) {              // blob null = Bild löschen
   if (blob) fotos.set(k, URL.createObjectURL(blob)); else fotos.delete(k);
   bildDb("readwrite", s => blob ? s.put(blob, k) : s.delete(k)).catch(() => melden("Das Bild ließ sich nicht speichern."));
 }
-async function verkleinern(datei) {         // spart Platz: höchstens 900 Pixel lang
-  const b = await createImageBitmap(datei), f = Math.min(1, 900 / Math.max(b.width, b.height));
+// Ausschnitt in Anteilen von 0 bis 1. Verkleinern spart Platz: höchstens 900 Pixel lang.
+async function verkleinern(datei, a = { x: 0, y: 0, b: 1, h: 1 }) {
+  const b = await createImageBitmap(datei), breit = b.width * a.b, hoch = b.height * a.h, f = Math.min(1, 900 / Math.max(breit, hoch));
   const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(b.width * f)); c.height = Math.max(1, Math.round(b.height * f));
+  c.width = Math.max(1, Math.round(breit * f)); c.height = Math.max(1, Math.round(hoch * f));
   const x = c.getContext("2d");
-  x.fillStyle = "#FFF"; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height);
+  x.fillStyle = "#FFF"; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, b.width * a.x, b.height * a.y, breit, hoch, 0, 0, c.width, c.height);
   return new Promise((ok, fehler) => c.toBlob(r => r ? ok(r) : fehler(new Error("leer")), "image/jpeg", .85));
 }
 
@@ -122,19 +123,21 @@ function melden(text, knopf, tun) {
   meldungUhr = setTimeout(() => { m.hidden = true; }, knopf ? 7000 : 4000);
 }
 
-/* ---------- Startseite: eine Karte je Laden ---------- */
+/* ---------- Startseite: alle Läden, einer lässt sich aufklappen ---------- */
+let offeneListe = null;
 function zeigeStart() {
-  // Läden mit offenen Sachen zuerst, sonst in der festen Reihenfolge
-  const reihe = [...LAEDEN].sort((a, b) => (postenVon(b.id).length > 0) - (postenVon(a.id).length > 0));
-  $("#inhalt").replaceChildren(el("div", { klasse: "listen" }, ...reihe.map(listenKarte)));
+  $("#inhalt").replaceChildren(el("div", { klasse: "listen" }, ...LAEDEN.map(listenKarte)));
 }
 function listenKarte(l) {
-  const ps = postenVon(l.id), n = offen(l.id), fertig = ps.length - n;
+  const ps = postenVon(l.id), n = offen(l.id), fertig = ps.length - n, auf = offeneListe === l.id;
+  const umschalten = () => { offeneListe = auf ? null : l.id; zeigen(); $("#liste-" + l.id + " .liste-kopf").focus({ preventScroll: true }); $("#liste-" + l.id).scrollIntoView({ block: "nearest" }); };
   return el("section", { klasse: "liste", "data-laden": l.id, id: "liste-" + l.id },
-    el("button", { klasse: "liste-kopf", "aria-label": l.name + " öffnen", klick: () => { location.hash = "#/" + l.id; } },
+    el("button", { klasse: "liste-kopf", "aria-expanded": String(auf), klick: umschalten },
       el("h2", {}, l.name), el("span", {}, n ? n + " offen" : ps.length ? "Alles erledigt" : ""), zeichen(PFEIL)),
+    ...(!auf ? [] : [
     ps.length ? el("ul", {}, ...ps.map(postenZeile)) : el("p", { klasse: "liste-leer" }, "Noch nichts auf der Liste."),
-    fertig ? el("button", { klasse: "liste-fuss", klick: () => erledigteWeg(l.id) }, "Erledigte entfernen (" + fertig + ")") : null);
+    fertig ? el("button", { klasse: "liste-fuss", klick: () => erledigteWeg(l.id) }, "Erledigte entfernen (" + fertig + ")") : null,
+    el("button", { klasse: "liste-dazu", klick: () => { location.hash = "#/" + l.id; } }, "Produkte hinzufügen") ]));
 }
 function postenZeile(p) {
   const haken = el("input", { type: "checkbox", checked: p.erledigt, "data-posten": p.id });
@@ -167,7 +170,7 @@ function zeigeLaden(l) {
     el("div", { klasse: "reiter", id: "reiter", role: "group", "aria-label": "Kategorien" }),
     el("div", { id: "produkte" }),
     el("button", { klasse: "eigenes", klick: () => eigenesBlatt(l) }, "Eigenes Produkt hinzufügen"),
-    el("button", { klasse: "zur-liste", id: "zur-liste", klick: () => { zielListe = l.id; location.hash = "#/"; } }));
+    el("button", { klasse: "zur-liste", id: "zur-liste", klick: () => { offeneListe = l.id; location.hash = "#/"; } }));
   const kats = ["Alle", ...kategorienVon(l).map(k => k.name)];
   if (!kats.includes(filter)) filter = "Alle";
   $("#reiter").replaceChildren(...kats.map(k => el("button", { "aria-pressed": String(k === filter), klick: e => {
@@ -226,19 +229,81 @@ function blatt(titel, felder, knoepfe, fertig) {
   $("#blatt").showModal();
 }
 const feldMit = (text, eingabe) => el("label", { klasse: "feld" }, el("span", {}, text), eingabe);
+/* ---------- Zuschneiden ---------- */
+let ausschnitt;                             // Anteile des Bildes: x, y, b(reite), h(öhe)
+function rahmenZeichnen() {
+  const p = v => v * 100 + "%";
+  for (const e of [$("#schnitt-schatten"), $("#schnitt-rahmen")])
+    Object.assign(e.style, { left: p(ausschnitt.x), top: p(ausschnitt.y), width: p(ausschnitt.b), height: p(ausschnitt.h) });
+}
+function rahmenZiehen(a, ecke, dx, dy) {    // dx, dy in Pixeln auf dem Bildschirm; a = Ausschnitt beim Anfassen
+  const f = $("#schnitt-flaeche").getBoundingClientRect(), klemme = (v, von, bis) => Math.min(Math.max(v, von), Math.max(von, bis));
+  dx /= f.width; dy /= f.height;
+  if (!ecke) ausschnitt = { ...a, x: klemme(a.x + dx, 0, 1 - a.b), y: klemme(a.y + dy, 0, 1 - a.h) };
+  else {
+    const minB = Math.min(48 / f.width, a.b), minH = Math.min(48 / f.height, a.h);
+    let l = a.x, o = a.y, r = a.x + a.b, u = a.y + a.h;
+    if (ecke[0] === "l") l = klemme(l + dx, 0, r - minB); else r = klemme(r + dx, l + minB, 1);
+    if (ecke[1] === "o") o = klemme(o + dy, 0, u - minH); else u = klemme(u + dy, o + minH, 1);
+    ausschnitt = { x: l, y: o, b: r - l, h: u - o };
+  }
+  rahmenZeichnen();
+}
+{
+  const r = $("#schnitt-rahmen"); let zug = null;
+  r.addEventListener("pointerdown", e => {
+    if (zug) return;                        // zweiter Finger zählt nicht
+    zug = { id: e.pointerId, x: e.clientX, y: e.clientY, a: ausschnitt, ecke: e.target.dataset.ecke };
+    r.setPointerCapture(e.pointerId);
+  });
+  r.addEventListener("pointermove", e => { if (zug?.id === e.pointerId) rahmenZiehen(zug.a, zug.ecke, e.clientX - zug.x, e.clientY - zug.y); });
+  for (const art of ["pointerup", "pointercancel"]) r.addEventListener(art, e => { if (zug?.id === e.pointerId) zug = null; });
+  r.addEventListener("keydown", e => {
+    const s = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key];
+    if (s) { e.preventDefault(); rahmenZiehen(ausschnitt, e.target.dataset.ecke, ...s); }
+  });
+}
+async function zuschneiden(quelle) {        // ergibt den Ausschnitt oder null bei Abbrechen
+  const d = $("#schnitt"), bild = $("#schnitt-bild"), flaeche = $("#schnitt-flaeche");
+  bild.src = URL.createObjectURL(quelle);
+  await bild.decode();
+  ausschnitt = { x: .06, y: .06, b: .88, h: .88 };
+  d.showModal();
+  const passen = () => {                    // Bild so groß wie möglich, ohne Verzerren
+    const platz = flaeche.parentElement, b = platz.clientWidth - 28, h = platz.clientHeight - 28;
+    const f = Math.min(b / bild.naturalWidth, h / bild.naturalHeight);
+    flaeche.style.width = bild.naturalWidth * f + "px"; flaeche.style.height = bild.naturalHeight * f + "px";
+  };
+  passen(); rahmenZeichnen();
+  addEventListener("resize", passen);
+  return new Promise(ok => {
+    let ergebnis = null;
+    $("#schnitt-fertig").onclick = () => { ergebnis = ausschnitt; d.close(); };
+    $("#schnitt-weg").onclick = () => d.close();
+    d.addEventListener("close", () => { removeEventListener("resize", passen); URL.revokeObjectURL(bild.src); ok(ergebnis); }, { once: true });
+  });
+}
+
 function bildFeld(vorhanden, geteilt) {     // sichern(Schlüssel) übernimmt die Auswahl erst beim Speichern
+  let quelle = null;                        // Bild in voller Größe, damit der Ausschnitt scharf bleibt
   let neu;                                  // undefined = unverändert, null = entfernt, sonst neues Bild
   const kiste = el("div"), datei = el("input", { type: "file", accept: "image/*" });
   const zeichnen = () => {
     const adresse = neu ? URL.createObjectURL(neu) : neu === null ? "" : vorhanden;
     kiste.replaceChildren(...[
       adresse && el("img", { klasse: "bild-vorschau", src: adresse, alt: "Produktbild" }),
-      el("div", { klasse: "bild-knoepfe" }, el("label", {}, datei, adresse ? "Bild ändern" : "Bild hinzufügen"),
-        adresse && el("button", { type: "button", klick: () => { neu = null; zeichnen(); } }, "Bild entfernen"))
+      el("div", { klasse: "bild-knoepfe" }, adresse && el("button", { type: "button", klick: schneiden }, "Zuschneiden"), el("label", {}, datei, adresse ? "Bild ändern" : "Bild hinzufügen"),
+        adresse && el("button", { type: "button", klick: () => { neu = quelle = null; zeichnen(); } }, "Bild entfernen"))
     ].filter(Boolean));
   };
+  const schneiden = async () => {
+    try {
+      const q = quelle || await (await fetch(vorhanden)).blob(), a = await zuschneiden(q);
+      if (a) { neu = await verkleinern(q, a); quelle = q; zeichnen(); }
+    } catch (e) { melden("Das Zuschneiden hat nicht geklappt."); }
+  };
   const nehmen = async d => {
-    try { neu = await verkleinern(d); zeichnen(); } catch (e) { melden("Dieses Bild lässt sich nicht öffnen."); }
+    try { neu = await verkleinern(d); quelle = d; zeichnen(); } catch (e) { melden("Dieses Bild lässt sich nicht öffnen."); }
     datei.value = "";
   };
   datei.addEventListener("change", () => { if (datei.files[0]) nehmen(datei.files[0]); });
@@ -334,7 +399,7 @@ async function geteiltesBlatt(g) {
     aendern("eigene", id, { laden: l, name, kategorie: "Geteilt", link: g.link, geloescht: false });
     if (!aufListe(l, id)) mengeSetzen(l, { id, name, link: g.link }, 1);
     aendern("posten", l + ":" + id, { name, notiz: d.get("notiz").trim() });
-    zeigen(); $("#liste-" + l)?.scrollIntoView();
+    offeneListe = l; zeigen(); $("#liste-" + l)?.scrollIntoView();
     melden(name + " steht auf der Liste von " + ladenMit(l).name + ".");
   });
 }
@@ -347,12 +412,11 @@ function menueAuf() {
   $("#menue").showModal();
 }
 $("#menue-auf").addEventListener("click", menueAuf);
-for (const d of document.querySelectorAll("dialog")) d.addEventListener("click", e => { if (e.target === d) {
+for (const d of document.querySelectorAll("#menue, #blatt")) d.addEventListener("click", e => { if (e.target === d) {
   const r = d.getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
 } });
 
-let zielListe = null;
 function zeigen() {
   const l = ladenMit(location.hash.slice(2));
   document.body.dataset.laden = l ? l.id : "start";
@@ -365,8 +429,7 @@ addEventListener("hashchange", () => {
   for (const d of document.querySelectorAll("dialog[open]")) d.close();
   filter = "Alle"; suche = ""; $("#meldung").hidden = true;
   zeigen(); scrollTo(0, 0);
-  if (zielListe) $("#liste-" + zielListe)?.scrollIntoView();
-  zielListe = null;
+  if (offeneListe) $("#liste-" + offeneListe)?.scrollIntoView({ block: "nearest" });
 });
 addEventListener("storage", e => { if (e.key === SPEICHER) { daten = laden(); zeigen(); } });
 

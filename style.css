@@ -53,6 +53,11 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px 16px calc(100px + env(sa
 .liste-kopf h2 { flex: 1; font-size: 20px; font-weight: var(--titel-schnitt); letter-spacing: var(--titel-abstand); text-transform: var(--titel-form) }
 .liste-kopf span { font-size: 14px }
 .liste-kopf svg { flex: none }
+.liste-kopf[aria-expanded=false] { border-bottom-color: transparent }
+.liste-kopf svg { transition: transform .15s }
+.liste-kopf[aria-expanded=true] svg { transform: rotate(90deg) }
+.liste-dazu { width: 100%; min-height: 52px; padding: 8px 16px; border: 0; border-top: 1px solid var(--linie); background: var(--akzent); color: var(--akzent-text); font-weight: 700 }
+.liste-dazu:focus-visible { outline-color: currentColor; outline-offset: -5px }
 .liste-leer { padding: 14px 16px; color: var(--leise); font-size: 15px }
 .posten { display: flex; align-items: stretch; border-bottom: 1px solid var(--linie) }
 .posten:last-child { border-bottom: 0 }
@@ -117,13 +122,33 @@ dialog::backdrop { background: rgb(20 16 26 / .5) }
 .feld span { display: block; font-size: 14px; color: var(--leise); margin-bottom: 4px }
 .feld input, .feld select { width: 100%; height: 48px; font: inherit; color: inherit; font-size: 16px; padding: 0 12px; border: 1px solid var(--leise); border-radius: var(--rund-klein); background: var(--flaeche) }
 .bild-vorschau { display: block; max-width: 100%; max-height: 220px; margin: 0 auto 10px; border-radius: var(--rund-klein) }
-.bild-knoepfe { display: flex; gap: 10px; margin-bottom: 14px }
-.bild-knoepfe label, .bild-knoepfe button { flex: 1; min-height: 48px; display: grid; place-items: center; text-align: center; padding: 6px 12px; border: 1px dashed var(--leise); border-radius: var(--rund-klein); background: none; cursor: pointer }
+.bild-knoepfe { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px }
+.bild-knoepfe label, .bild-knoepfe button { flex: 1 1 40%; min-height: 48px; display: grid; place-items: center; text-align: center; padding: 6px 12px; border: 1px dashed var(--leise); border-radius: var(--rund-klein); background: none; cursor: pointer }
 .bild-knoepfe input { position: absolute; width: 1px; height: 1px; opacity: 0 }
 .bild-knoepfe label:focus-within { outline: 3px solid var(--akzent); outline-offset: 2px }
 .blatt-knoepfe { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px }
 .blatt-knoepfe button { flex: 1 1 auto; min-height: 48px; padding: 0 16px; border-radius: var(--rund-klein); border: 1px solid var(--leise); background: none }
 .blatt-knoepfe .haupt { background: var(--akzent); color: var(--akzent-text); border-color: var(--akzent); font-weight: 700 }
+
+/* ---------- Zuschneiden ---------- */
+.schnitt { width: 100vw; height: 100dvh; max-width: none; max-height: none; background: #17141B; color: #FFF; overflow: hidden;
+  padding: calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom)) }
+.schnitt[open] { display: flex; flex-direction: column; gap: 8px }
+.schnitt h2 { font-size: 20px }
+.schnitt p { color: #CFC9D6; font-size: 15px }
+.schnitt-platz { flex: 1; min-height: 0; display: grid; place-items: center; padding: 14px }
+.schnitt-flaeche { position: relative; touch-action: none; user-select: none; -webkit-user-select: none }
+.schnitt-bild { position: absolute; inset: 0; overflow: hidden }
+.schnitt-bild img { width: 100%; height: 100%; display: block; pointer-events: none }
+#schnitt-schatten { position: absolute; box-shadow: 0 0 0 4000px rgb(0 0 0 / .6) }
+#schnitt-rahmen { position: absolute; border: 2px solid #FFF; cursor: move; touch-action: none }
+#schnitt-rahmen button { position: absolute; width: 44px; height: 44px; border: 0; background: none; padding: 0; touch-action: none }
+#schnitt-rahmen button::after { content: ""; position: absolute; inset: 11px; border-radius: 50%; background: #FFF; border: 3px solid #5B3E96 }
+#schnitt-rahmen :focus-visible, #schnitt-rahmen:focus-visible { outline-color: #FFD54A }
+[data-ecke=lo] { left: -23px; top: -23px; cursor: nwse-resize } [data-ecke=ro] { right: -23px; top: -23px; cursor: nesw-resize }
+[data-ecke=lu] { left: -23px; bottom: -23px; cursor: nesw-resize } [data-ecke=ru] { right: -23px; bottom: -23px; cursor: nwse-resize }
+.schnitt .blatt-knoepfe button { border-color: #8D8796 }
+.schnitt .blatt-knoepfe .haupt { background: #FFF; color: #17141B }
 
 .meldung { position: fixed; left: 16px; right: 16px; bottom: calc(88px + env(safe-area-inset-bottom)); max-width: 440px; margin: 0 auto; z-index: 6; display: flex; align-items: center; gap: 12px;
   background: #26222B; color: #FFF; border: 1px solid #5A5462; border-radius: 12px; padding: 6px 8px 6px 16px; min-height: 52px }
@@ -135,4 +160,4 @@ dialog::backdrop { background: rgb(20 16 26 / .5) }
   .reiter { margin-left: -24px; margin-right: -24px; padding-left: 24px; padding-right: 24px }
   .kacheln { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)) }
 }
-@media (prefers-reduced-motion: reduce) { .menue[open] { animation: none } }
+@media (prefers-reduced-motion: reduce) { .menue[open] { animation: none } .liste-kopf svg { transition: none } }

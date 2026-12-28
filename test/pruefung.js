@@ -36,8 +36,10 @@ const pruefe = (name, ok, info = "") => { ok ? gut++ : schlecht++; console.log((
   const zurListe = async () => { await s.click("#zur-liste"); await s.waitForSelector(".listen"); };
   const auf = async id => { await s.click("#menue-auf"); await s.click(`#menue [data-laden=${id}]`); await s.waitForSelector(`body[data-laden=${id}] #produkte`); };
 
+  const zeige = async id => { const k = s.locator(`#liste-${id} .liste-kopf`); if (await k.getAttribute("aria-expanded") === "false") await k.click(); };
+
   await s.goto(URL0);
-  pruefe("Startseite zeigt sieben getrennte Listen", await s.locator(".liste").count() === 7);
+  pruefe("Startseite zeigt sieben Läden", await s.locator(".liste").count() === 7);
   const k = await s.locator("#menue-auf").boundingBox();
   pruefe("Drei Striche oben links", k.x < 20 && k.y < 20);
   await s.click("#menue-auf"); await s.waitForTimeout(300);
@@ -61,20 +63,25 @@ const pruefe = (name, ok, info = "") => { ok ? gut++ : schlecht++; console.log((
   pruefe("Eigenes Produkt steht auf der Liste, Sonderzeichen bleiben Text", await s.locator(".kachel.drauf", { hasText: "<b>Badekugel</b>" }).count() === 1);
   await s.fill(".suche", ""); await s.click("#reiter >> text=Haare");
   pruefe("Kategorie filtert", await s.locator(".kategorie").count() === 1);
-  await zurListe();
+  await s.goto(URL0 + "#/"); await s.waitForSelector(".listen"); await s.reload();
+  pruefe("Startseite zeigt erst nur Läden, keine Produkte", await s.locator(".posten").count() === 0 && (await s.innerText("#liste-dm")).includes("2 offen")); await bild("start-zu");
+  await auf("dm"); await zurListe();
+  pruefe("„Liste ansehen“ klappt den Laden auf", await s.locator("#liste-dm .posten").count() === 2);
   const dm = s.locator("#liste-dm");
   pruefe("Startseite: dm-Liste stimmt", (await dm.locator(".posten-name").allInnerTexts()).join("|") === "2 × Duschgel|<b>Badekugel</b>", (await dm.locator(".posten-name").allInnerTexts()).join("|"));
+  await zeige("hm"); pruefe("Nur ein Laden ist offen", await dm.locator(".posten").count() === 0);
   pruefe("Listen bleiben getrennt", await s.locator("#liste-hm .posten").count() === 2 && !(await s.locator("#liste-hm").innerText()).includes("Duschgel"));
 
   await s.locator("#liste-hm .posten-mehr").first().click(); await s.fill("[name=notiz]", "Größe M, schwarz"); await s.click("#blatt .haupt");
   pruefe("Notiz erscheint", (await s.locator("#liste-hm").innerText()).includes("Größe M, schwarz"));
-  await dm.locator("label").first().click();
+  await s.click("#liste-hm .liste-kopf"); pruefe("Nochmal tippen klappt zu", await s.locator(".posten").count() === 0);
+  await zeige("dm"); await dm.locator("label").first().click();
   pruefe("Abhaken: erledigt und nach unten", (await dm.locator(".posten").last().getAttribute("class")).includes("erledigt") && (await dm.innerText()).includes("1 offen"));
   await s.evaluate(() => scrollTo(0, 0)); await bild("start");
-  await s.reload(); pruefe("Nach Neustart alles noch da", await dm.locator(".erledigt").count() === 1 && await dm.locator(".posten").count() === 2);
+  await s.reload(); await zeige("dm"); pruefe("Nach Neustart alles noch da", await dm.locator(".erledigt").count() === 1 && await dm.locator(".posten").count() === 2);
   await dm.locator(".liste-fuss").click(); pruefe("Erledigte entfernen", await dm.locator(".posten").count() === 1);
   await s.click("#meldung button"); pruefe("Rückgängig holt sie zurück", await dm.locator(".posten").count() === 2);
-  await auf("dm"); pruefe("Erledigtes lässt sich neu aufschreiben", await s.locator("[data-produkt=duschgel].drauf").count() === 0);
+  await s.click("#liste-dm .liste-dazu"); await s.waitForSelector("body[data-laden=dm] #produkte"); pruefe("„Produkte hinzufügen“ führt in den Laden", true); pruefe("Erledigtes lässt sich neu aufschreiben", await s.locator("[data-produkt=duschgel].drauf").count() === 0);
   await s.click("[data-produkt=duschgel] .neu"); pruefe("… und beginnt wieder bei 1", await s.innerText("[data-produkt=duschgel] b") === "1");
   await s.goBack(); await s.waitForSelector(".listen"); pruefe("Zurück führt zur Startseite", true);
 
@@ -101,7 +108,7 @@ const pruefe = (name, ok, info = "") => { ok ? gut++ : schlecht++; console.log((
   await teile("Wide Leg Jeans | H&M DE", "https://www2.hm.com/de_de/productpage.1165482028.html"); await s.fill("[name=notiz]", "Größe 36"); await bild("teilen"); await s.click("#blatt .haupt");
   const hm = s.locator("#liste-hm .posten", { hasText: "Wide Leg Jeans" });
   pruefe("Geteiltes steht mit Notiz auf der Liste", (await hm.innerText()).includes("Größe 36"));
-  await s.reload(); pruefe("Neuladen legt nichts doppelt an", await hm.count() === 1 && !await s.locator("#blatt").evaluate(d => d.open));
+  await s.reload(); await zeige("hm"); pruefe("Neuladen legt nichts doppelt an", await hm.count() === 1 && !await s.locator("#blatt").evaluate(d => d.open));
   await teile("Wide Leg Jeans | H&M DE", "https://www2.hm.com/de_de/productpage.1165482028.html?x=1"); await s.click("#blatt .haupt");
   pruefe("Zweimal teilen ergibt einen Eintrag", await hm.count() === 1);
   await hm.locator(".posten-mehr").click();
@@ -129,9 +136,27 @@ const pruefe = (name, ok, info = "") => { ok ? gut++ : schlecht++; console.log((
   pruefe("Bild steht auf der Liste", await foto.count() === 1);
   const masse = await foto.evaluate(async i => { await i.decode(); return [i.naturalWidth, i.naturalHeight, (await (await fetch(i.src)).blob()).size]; });
   pruefe("Bild wird verkleinert (" + masse[0] + "×" + masse[1] + ", " + Math.round(masse[2] / 1024) + " KB)", masse[1] === 900 && masse[2] < 200000, masse.join());
-  await s.reload(); await foto.waitFor(); pruefe("Bild bleibt nach Neustart", await foto.count() === 1 && !await s.locator("#blatt").evaluate(d => d.open));
+  await s.reload(); await zeige("bershka"); await foto.waitFor(); pruefe("Bild bleibt nach Neustart", await foto.count() === 1 && !await s.locator("#blatt").evaluate(d => d.open));
   await auf("bershka"); pruefe("Bild steht im Katalog", await s.locator(".kachel img").count() === 1);
   pruefe("Bild überdeckt den Namen nicht", await s.evaluate(() => { const i = document.querySelector(".kachel img"); return i.getBoundingClientRect().bottom <= i.closest(".kachel").querySelector(".kachel-name").getBoundingClientRect().top + 1; })); await s.evaluate(() => scrollTo(0, 0)); await bild("bild-katalog"); await zurListe();
+
+  // Zuschneiden: Ecke links oben ziehen, Rahmen verschieben, übernehmen
+  const zieh = async (loc, dx, dy) => { const r = await loc.boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2; await s.mouse.move(x, y); await s.mouse.down(); await s.mouse.move(x + dx, y + dy, { steps: 4 }); await s.mouse.up(); };
+  const rahmen = s.locator("#schnitt-rahmen"), px = () => rahmen.boundingBox(), schnitt = () => s.locator("#schnitt").evaluate(d => d.open);
+  await foto.locator("xpath=ancestor::li").locator(".posten-mehr").click(); await s.click("#blatt >> text=Zuschneiden"); await s.waitForSelector("#schnitt[open]");
+  const flaeche = await s.locator("#schnitt-flaeche").boundingBox();
+  pruefe("Zuschneiden: Bild unverzerrt und ganz sichtbar", Math.abs(flaeche.width / flaeche.height - 415 / 900) < .01 && flaeche.y > 0 && flaeche.y + flaeche.height < 780, JSON.stringify(flaeche));
+  const vorher = await px(); await zieh(s.locator("[data-ecke=lo]"), 30, 150); const nachher = await px();
+  pruefe("Ecke ziehen verkleinert den Ausschnitt", Math.abs(vorher.width - nachher.width - 30) < 2 && Math.abs(vorher.height - nachher.height - 150) < 2); await bild("zuschneiden");
+  await zieh(rahmen, -500, -900); const oben = await px();
+  pruefe("Ausschnitt bleibt im Bild", Math.abs(oben.x - flaeche.x) < 2 && Math.abs(oben.y - flaeche.y) < 2 && Math.abs(oben.width - nachher.width) < 2);
+  await zieh(s.locator("[data-ecke=ru]"), -900, -900); const klein = await px(); pruefe("Ausschnitt wird nicht zu klein", klein.width > 40 && klein.height > 40);
+  await s.click("#schnitt-weg"); pruefe("Zuschneiden abbrechen: Blatt bleibt offen", !await schnitt() && await s.locator("#blatt").evaluate(d => d.open));
+  await s.click("#blatt >> text=Zuschneiden"); await s.waitForSelector("#schnitt[open]"); await zieh(s.locator("[data-ecke=ru]"), 0, -250); const wahl = await px(); await s.click("#schnitt-fertig");
+  await s.waitForFunction(() => { const i = document.querySelector("#blatt .bild-vorschau"); return i.naturalHeight && i.naturalHeight !== 900; }); await bild("zugeschnitten"); await s.click("#blatt .haupt");
+  const neuMass = await foto.evaluate(async i => { await i.decode(); return i.naturalWidth / i.naturalHeight; });
+  pruefe("Gespeichert wird genau der Ausschnitt", Math.abs(neuMass - wahl.width / wahl.height) < .03, neuMass + " statt " + wahl.width / wahl.height);
+  await zeige("dm");
   await s.locator("#liste-dm .posten-mehr").first().click();
   await s.setInputFiles("#blatt input[type=file]", { name: "x.png", mimeType: "image/png", buffer: SCREENSHOT }); await s.waitForSelector("#blatt .bild-vorschau"); await s.click("#blatt >> text=Abbrechen");
   pruefe("Abbrechen speichert kein Bild", await s.locator("#liste-dm img").count() === 0);
@@ -141,7 +166,7 @@ const pruefe = (name, ok, info = "") => { ok ? gut++ : schlecht++; console.log((
   await s.locator("#liste-dm .posten", { has: s.locator("img") }).locator(".posten-mehr").click(); await s.click("#blatt >> text=Bild entfernen"); await s.click("#blatt .haupt");
   // Der Browser schreibt im Hintergrund; erst wenn nur noch ein Bild gespeichert ist, neu laden
   await s.waitForFunction(() => new Promise(ok => { const r = indexedDB.open("einkaufslisten", 1); r.onsuccess = () => { const q = r.result.transaction("bilder").objectStore("bilder").count(); q.onsuccess = () => { r.result.close(); ok(q.result === 1); }; }; }));
-  await s.reload(); await foto.waitFor(); pruefe("Bild entfernen", await s.locator("#liste-dm img").count() === 0);
+  await s.reload(); await s.waitForFunction(() => fotos.size === 1); await zeige("dm"); pruefe("Bild entfernen", await s.locator("#liste-dm img").count() === 0);
   await s.locator("#liste-dm .posten-mehr").first().click(); await s.setInputFiles("#blatt input[type=file]", { name: "kaputt.png", mimeType: "image/png", buffer: Buffer.from("kein Bild") });
   await s.waitForSelector("#meldung:not([hidden])"); pruefe("Kaputte Datei wird gemeldet", (await s.innerText("#meldung")).includes("lässt sich nicht öffnen")); await s.click("#blatt >> text=Abbrechen");
   await kontext.setOffline(true); await alsFormular("Barrel Jeans - High Waist | C&A Online-Shop", "https://www.c-and-a.com/de/de/shop/barrel-jeans-high-waist-2268205/1", false); await s.waitForSelector("#blatt[open]");
