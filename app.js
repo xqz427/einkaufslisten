@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 const SPEICHER = "einkaufslisten";
 
 /* ---------- Daten ----------
@@ -50,6 +50,42 @@ function mengeSetzen(l, produkt, menge) {
   if (menge < 1) return aendern("posten", id, { geloescht: true });
   if (alt) return aendern("posten", id, { menge });
   aendern("posten", id, { laden: l, produkt: produkt.id, name: produkt.name, menge, notiz: "", link: produkt.link || "", erledigt: false, geloescht: false, angelegt: Date.now() });
+}
+
+/* ---------- Bilder ----------
+   Liegen in der Datenbank des Browsers (IndexedDB), also nur auf diesem Gerät.
+   Schlüssel ist "Laden:Produkt", genau wie bei den Einträgen auf der Liste. */
+const fotos = new Map();                    // Schlüssel → Adresse zum Anzeigen
+const datenbank = new Promise((ok, fehler) => {
+  const r = indexedDB.open("einkaufslisten", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("bilder");
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => fehler(r.error);
+});
+datenbank.catch(() => {});                  // ohne Datenbank läuft die App weiter, nur ohne Bilder
+async function bildDb(art, tun) {
+  const t = (await datenbank).transaction("bilder", art), r = tun(t.objectStore("bilder"));
+  return new Promise((ok, fehler) => { t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => fehler(t.error); });
+}
+async function fotosLaden() {
+  const schluessel = await bildDb("readonly", s => s.getAllKeys());
+  for (const k of schluessel) {
+    if (k === "eingang") continue;
+    if (daten.eigene[k.slice(k.indexOf(":") + 1)]?.geloescht) { await bildDb("readwrite", s => s.delete(k)); continue; }
+    fotos.set(k, URL.createObjectURL(await bildDb("readonly", s => s.get(k))));
+  }
+}
+function fotoSetzen(k, blob) {              // blob null = Bild löschen
+  if (blob) fotos.set(k, URL.createObjectURL(blob)); else fotos.delete(k);
+  bildDb("readwrite", s => blob ? s.put(blob, k) : s.delete(k)).catch(() => melden("Das Bild ließ sich nicht speichern."));
+}
+async function verkleinern(datei) {         // spart Platz: höchstens 900 Pixel lang
+  const b = await createImageBitmap(datei), f = Math.min(1, 900 / Math.max(b.width, b.height));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(b.width * f)); c.height = Math.max(1, Math.round(b.height * f));
+  const x = c.getContext("2d");
+  x.fillStyle = "#FFF"; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height);
+  return new Promise((ok, fehler) => c.toBlob(r => r ? ok(r) : fehler(new Error("leer")), "image/jpeg", .85));
 }
 
 /* ---------- Bausteine ---------- */
@@ -108,7 +144,7 @@ function postenZeile(p) {
     document.querySelector(`[data-posten="${CSS.escape(p.id)}"]`)?.focus({ preventScroll: true });
   });
   return el("li", { klasse: "posten" + (p.erledigt ? " erledigt" : "") },
-    el("label", {}, haken, el("span", { klasse: "posten-text" },
+    el("label", {}, haken, fotos.has(p.id) ? el("img", { klasse: "posten-foto", src: fotos.get(p.id), alt: "" }) : null, el("span", { klasse: "posten-text" },
       el("span", { klasse: "posten-name" }, (p.menge > 1 ? p.menge + " × " : "") + p.name), p.notiz ? el("small", {}, p.notiz) : null)),
     el("button", { klasse: "posten-mehr", "aria-label": p.name + " bearbeiten", klick: () => postenBlatt(p) }, zeichen(STIFT)));
 }
@@ -162,7 +198,8 @@ function kachel(l, p) {
   };
   const alt = el("article", { klasse: "kachel" + (auf ? " drauf" : ""), "data-produkt": p.id },
     el("button", { klasse: "kachel-haupt", "aria-label": p.name + (auf ? ", " + auf.menge + " auf der Liste, noch eins dazu" : " auf die Liste"), klick: () => neu(auf ? auf.menge + 1 : 1, ".kachel-haupt") },
-      el("span", { klasse: "kachel-bild", "aria-hidden": "true" }, p.bild), el("span", { klasse: "kachel-name" }, p.name),
+      fotos.has(l.id + ":" + p.id) ? el("span", { klasse: "kachel-bild foto" }, el("img", { src: fotos.get(l.id + ":" + p.id), alt: "" }))
+        : el("span", { klasse: "kachel-bild", "aria-hidden": "true" }, p.bild), el("span", { klasse: "kachel-name" }, p.name),
       p.marke ? el("span", { klasse: "kachel-marke" }, p.marke) : null),
     auf ? el("div", { klasse: "kachel-fuss menge" },
         el("button", { klasse: "minus", "aria-label": p.name + ": eins weniger", klick: () => neu(auf.menge - 1, ".minus") }, "−"),
@@ -189,12 +226,33 @@ function blatt(titel, felder, knoepfe, fertig) {
   $("#blatt").showModal();
 }
 const feldMit = (text, eingabe) => el("label", { klasse: "feld" }, el("span", {}, text), eingabe);
+function bildFeld(vorhanden, geteilt) {     // sichern(Schlüssel) übernimmt die Auswahl erst beim Speichern
+  let neu;                                  // undefined = unverändert, null = entfernt, sonst neues Bild
+  const kiste = el("div"), datei = el("input", { type: "file", accept: "image/*" });
+  const zeichnen = () => {
+    const adresse = neu ? URL.createObjectURL(neu) : neu === null ? "" : vorhanden;
+    kiste.replaceChildren(...[
+      adresse && el("img", { klasse: "bild-vorschau", src: adresse, alt: "Produktbild" }),
+      el("div", { klasse: "bild-knoepfe" }, el("label", {}, datei, adresse ? "Bild ändern" : "Bild hinzufügen"),
+        adresse && el("button", { type: "button", klick: () => { neu = null; zeichnen(); } }, "Bild entfernen"))
+    ].filter(Boolean));
+  };
+  const nehmen = async d => {
+    try { neu = await verkleinern(d); zeichnen(); } catch (e) { melden("Dieses Bild lässt sich nicht öffnen."); }
+    datei.value = "";
+  };
+  datei.addEventListener("change", () => { if (datei.files[0]) nehmen(datei.files[0]); });
+  zeichnen();
+  const fertig = geteilt ? nehmen(geteilt) : Promise.resolve();
+  return { kiste, fertig, sichern: k => { if (neu !== undefined) fotoSetzen(k, neu); } };
+}
 const abbrechen = () => el("button", { type: "button", klick: () => $("#blatt").close() }, "Abbrechen");
 
 function postenBlatt(p) {
-  const l = ladenMit(p.laden);
+  const l = ladenMit(p.laden), bild = bildFeld(fotos.get(p.id));
   $("#blatt").dataset.laden = p.laden;
   blatt(p.name, [
+    bild.kiste,
     shopKnopf(p.link ? "Produkt bei " + l.name + " ansehen" : l.suche ? "Bei " + l.name + " suchen" : "Shop von " + l.name + " öffnen", p.link || shopAdresse(l, p.name)),
     feldMit("Anzahl", el("input", { name: "menge", type: "number", inputmode: "numeric", min: 1, max: 99, required: true, value: p.menge })),
     feldMit("Notiz, zum Beispiel Größe, Farbe oder Marke", el("input", { name: "notiz", maxlength: 120, value: p.notiz, autocomplete: "off" }))
@@ -205,27 +263,29 @@ function postenBlatt(p) {
       melden(p.name + " entfernt", "Rückgängig", () => { aendern("posten", p.id, { geloescht: false }); zeigen(); });
     } }, "Von der Liste nehmen"),
     abbrechen()
-  ], d => { aendern("posten", p.id, { menge: Number(d.get("menge")), notiz: d.get("notiz").trim() }); zeigen(); });
+  ], d => { bild.sichern(p.id); aendern("posten", p.id, { menge: Number(d.get("menge")), notiz: d.get("notiz").trim() }); zeigen(); });
 }
 function eigenesBlatt(l) {
   $("#blatt").dataset.laden = l.id;
+  const bild = bildFeld();
   const wahl = el("select", { name: "kategorie" }, ...l.kategorien.map(k => el("option", {}, k.name)));
   if (l.kategorien.some(k => k.name === filter)) wahl.value = filter;
   blatt("Eigenes Produkt für " + l.name, [
     feldMit("Name", el("input", { name: "name", required: true, maxlength: 60, value: suche.trim(), autocomplete: "off" })),
-    feldMit("Kategorie", wahl)
+    feldMit("Kategorie", wahl), bild.kiste
   ], [el("button", { klasse: "haupt" }, "Auf die Liste"), abbrechen()], d => {
     const name = d.get("name").trim();
     if (!name) return false;
     const id = "eigen-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     aendern("eigene", id, { laden: l.id, name, kategorie: d.get("kategorie"), geloescht: false });
     mengeSetzen(l.id, { id, name }, 1);
+    bild.sichern(l.id + ":" + id);
     suche = ""; zeigen(); melden(name + " steht auf der Liste.");
   });
 }
 
 /* ---------- Teilen: Produkte aus Chrome oder den Laden-Apps annehmen ----------
-   Android öffnet die App mit ?title=…&text=…&url=… . Je nach App steckt der Link im Text,
+   Der Service Worker (sw.js) legt Titel, Text und Bild ab und öffnet die App. Je nach App steckt der Link im Text,
    deshalb wird alles durchsucht. Vor dem Speichern lässt sich das Ergebnis korrigieren. */
 function geteiltesLesen(werte) {
   const alles = ["title", "text", "url"].map(k => (werte.get(k) || "").trim());
@@ -255,12 +315,14 @@ function kennungAus(text) {                 // gleicher Link ergibt gleiche Kenn
   for (const z of text) h = (h * 33 ^ z.codePointAt(0)) >>> 0;
   return "geteilt-" + h.toString(36);
 }
-function geteiltesBlatt(g) {
+async function geteiltesBlatt(g) {
+  const bild = bildFeld(undefined, g.bild);
+  await bild.fertig;
   const wahl = el("select", { name: "laden", required: true }, g.laden ? null : el("option", { value: "" }, "Bitte wählen"), ...LAEDEN.map(l => el("option", { value: l.id }, l.name)));
   if (g.laden) wahl.value = g.laden.id;
   $("#blatt").dataset.laden = g.laden ? g.laden.id : "start";
   blatt("Geteiltes Produkt", [
-    g.name ? null : el("p", { klasse: "blatt-text" }, "Der Name wurde nicht mitgeschickt. Bitte trag ihn kurz ein."),
+    g.name ? null : el("p", { klasse: "blatt-text" }, "Der Name wurde nicht mitgeschickt. Bitte trag ihn kurz ein."), bild.kiste,
     feldMit("Name", el("input", { name: "name", required: true, maxlength: 100, value: g.name, autocomplete: "off" })),
     feldMit("Laden", wahl),
     feldMit("Notiz, zum Beispiel Größe oder Farbe", el("input", { name: "notiz", maxlength: 120, autocomplete: "off" }))
@@ -268,6 +330,7 @@ function geteiltesBlatt(g) {
     const name = d.get("name").trim(), l = d.get("laden");
     if (!name || !l) return false;
     const id = kennungAus(l + (g.link.split(/[?#]/)[0] || name.toLowerCase()));
+    bild.sichern(l + ":" + id);
     aendern("eigene", id, { laden: l, name, kategorie: "Geteilt", link: g.link, geloescht: false });
     if (!aufListe(l, id)) mengeSetzen(l, { id, name, link: g.link }, 1);
     aendern("posten", l + ":" + id, { name, notiz: d.get("notiz").trim() });
@@ -307,10 +370,21 @@ addEventListener("hashchange", () => {
 });
 addEventListener("storage", e => { if (e.key === SPEICHER) { daten = laden(); zeigen(); } });
 
-const angekommen = new URLSearchParams(location.search);
-const istGeteilt = ["title", "text", "url"].some(k => angekommen.get(k));
-if (istGeteilt) history.replaceState(null, "", location.pathname);   // sonst käme es beim Neuladen noch einmal
-zeigen();
-if (istGeteilt) geteiltesBlatt(geteiltesLesen(angekommen));
+async function start() {
+  let geteilt = new URLSearchParams(location.search);   // ältere Installationen schicken ?title=…&text=…
+  const ausAblage = geteilt.has("geteilt"), direkt = ["title", "text", "url"].some(k => geteilt.get(k));
+  if (ausAblage || direkt) history.replaceState(null, "", location.pathname);   // sonst käme es beim Neuladen noch einmal
+  zeigen();
+  try { await fotosLaden(); if (fotos.size) zeigen(); } catch (e) { /* dann eben ohne Bilder */ }
+  let bild = null;
+  if (ausAblage) {
+    const e = await bildDb("readonly", s => s.get("eingang")).catch(() => null);
+    if (!e) return melden("Beim Teilen ist nichts angekommen. Versuch es bitte noch einmal.");
+    bildDb("readwrite", s => s.delete("eingang")).catch(() => {});
+    geteilt = new URLSearchParams({ title: e.title, text: e.text, url: e.url }); bild = e.bild;
+  }
+  if (ausAblage || direkt) geteiltesBlatt({ ...geteiltesLesen(geteilt), bild });
+}
+start();
 navigator.storage?.persist?.();            // Gerät bitten, die Listen nicht von selbst zu löschen
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js");

@@ -58,6 +58,8 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px 16px calc(100px + env(sa
 .posten:last-child { border-bottom: 0 }
 .posten label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 4px 10px 16px; min-height: 52px; cursor: pointer }
 .posten input { width: 24px; height: 24px; flex: none; margin: 0; accent-color: var(--akzent) }
+.posten-foto { width: 48px; height: 48px; object-fit: cover; border-radius: var(--rund-klein); flex: none }
+.erledigt .posten-foto { opacity: .5 }
 .posten-text { min-width: 0; overflow-wrap: anywhere }
 .posten-text small { display: block; color: var(--leise); font-size: 14px }
 .posten.erledigt .posten-name { text-decoration: line-through; color: var(--leise) }
@@ -83,6 +85,8 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px 16px calc(100px + env(sa
 .kachel.drauf { border-color: var(--akzent); box-shadow: inset 0 0 0 1px var(--akzent) }
 .kachel-haupt { flex: 1; border: 0; background: none; padding: 0 0 8px; text-align: left; display: flex; flex-direction: column }
 .kachel-bild { display: grid; place-items: center; height: 92px; background: var(--bild); font-size: 42px; line-height: 1; margin: 1px 1px 0; border-radius: var(--rund) var(--rund) 0 0 }
+.kachel-bild.foto { display: block; height: 150px; overflow: hidden }
+.kachel-bild img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit }
 .kachel-name { padding: 10px 12px 0; font-weight: 600; overflow-wrap: anywhere; hyphens: auto }
 .kachel-marke { padding: 2px 12px 0; color: var(--leise); font-size: 14px }
 .kachel-fuss { display: flex; align-items: center; justify-content: space-between; margin: 0 8px 8px; min-height: 44px }
@@ -107,11 +111,16 @@ dialog::backdrop { background: rgb(20 16 26 / .5) }
   font-weight: var(--titel-schnitt); letter-spacing: var(--titel-abstand); text-transform: var(--titel-form) }
 .menue button span { font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none }
 .menue button:focus-visible { outline-offset: -5px; outline-color: currentColor }
-.blatt { width: min(440px, calc(100vw - 24px)); border-radius: var(--rund); padding: 20px; margin: auto }
+.blatt { max-height: calc(100dvh - 24px); overflow-y: auto; width: min(440px, calc(100vw - 24px)); border-radius: var(--rund); padding: 20px; margin: auto }
 .blatt h2 { font-size: 20px; margin-bottom: 14px; overflow-wrap: anywhere }
 .feld { display: block; margin-bottom: 14px }
 .feld span { display: block; font-size: 14px; color: var(--leise); margin-bottom: 4px }
 .feld input, .feld select { width: 100%; height: 48px; font: inherit; color: inherit; font-size: 16px; padding: 0 12px; border: 1px solid var(--leise); border-radius: var(--rund-klein); background: var(--flaeche) }
+.bild-vorschau { display: block; max-width: 100%; max-height: 220px; margin: 0 auto 10px; border-radius: var(--rund-klein) }
+.bild-knoepfe { display: flex; gap: 10px; margin-bottom: 14px }
+.bild-knoepfe label, .bild-knoepfe button { flex: 1; min-height: 48px; display: grid; place-items: center; text-align: center; padding: 6px 12px; border: 1px dashed var(--leise); border-radius: var(--rund-klein); background: none; cursor: pointer }
+.bild-knoepfe input { position: absolute; width: 1px; height: 1px; opacity: 0 }
+.bild-knoepfe label:focus-within { outline: 3px solid var(--akzent); outline-offset: 2px }
 .blatt-knoepfe { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px }
 .blatt-knoepfe button { flex: 1 1 auto; min-height: 48px; padding: 0 16px; border-radius: var(--rund-klein); border: 1px solid var(--leise); background: none }
 .blatt-knoepfe .haupt { background: var(--akzent); color: var(--akzent-text); border-color: var(--akzent); font-weight: 700 }

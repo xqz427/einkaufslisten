@@ -24,10 +24,14 @@ const pruefe = (name, ok, info = "") => { ok ? gut++ : schlecht++; console.log((
   }
 
   const b = await chromium.launch();
+  // Beispielbilder: ein großes Hochformat wie ein Screenshot
+  const maler = await b.newPage({ viewport: { width: 1080, height: 2340 } });
+  await maler.setContent('<body style="margin:0;background:linear-gradient(#f7c6d0,#8fb7e8);display:grid;place-items:center;height:100vh;font-size:600px">👖');
+  const SCREENSHOT = await maler.screenshot(); await maler.close();
   const kontext = await b.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   const s = await kontext.newPage(); const fehler = [], fremd = [];
   s.on("pageerror", e => fehler.push(e.message)); s.on("console", m => m.type() === "error" && fehler.push(m.text()));
-  s.on("request", r => r.url().startsWith(URL0) || fremd.push(r.url()));
+  s.on("request", r => r.url().startsWith(URL0) || r.url().startsWith("blob:") || fremd.push(r.url()));
   const bild = async n => BILDER && s.screenshot({ path: path.join(BILDER, n + ".png") });
   const zurListe = async () => { await s.click("#zur-liste"); await s.waitForSelector(".listen"); };
   const auf = async id => { await s.click("#menue-auf"); await s.click(`#menue [data-laden=${id}]`); await s.waitForSelector(`body[data-laden=${id}] #produkte`); };
@@ -106,6 +110,44 @@ const pruefe = (name, ok, info = "") => { ok ? gut++ : schlecht++; console.log((
   await s.fill(".suche", "rote & weite Hose");
   pruefe("Shop-Knopf sucht im echten Shop", await s.getAttribute("#shop a", "href") === "https://www2.hm.com/de_de/search-results.html?q=rote%20%26%20weite%20Hose");
   await auf("newyorker"); await s.fill(".suche", "Hoodie"); pruefe("New Yorker ohne Suche: Knopf öffnet den Shop", await s.getAttribute("#shop a", "href") === "https://www.newyorker.de/products/");
+
+  // Bilder: so schickt Android ein geteiltes Bild (Formular an "teilen")
+  await s.goto(URL0);
+  const alsFormular = (title, text, mitBild) => s.evaluate(([title, text, daten]) => {
+    const f = Object.assign(document.createElement("form"), { method: "post", action: "teilen", enctype: "multipart/form-data" });
+    for (const [n, w] of [["title", title], ["text", text]]) f.append(Object.assign(document.createElement("input"), { name: n, value: w }));
+    if (daten) {
+      const i = Object.assign(document.createElement("input"), { type: "file", name: "bilder" }), dt = new DataTransfer();
+      dt.items.add(new File([Uint8Array.from(atob(daten), z => z.charCodeAt(0))], "Screenshot.png", { type: "image/png" })); i.files = dt.files; f.append(i);
+    }
+    document.body.append(f); f.submit();
+  }, [title, text, mitBild ? SCREENSHOT.toString("base64") : ""]);
+  await alsFormular("", "", true); await s.waitForSelector("#blatt[open] .bild-vorschau");
+  pruefe("Geteilter Screenshot: Bild da, Name und Laden werden erfragt", await s.inputValue("#blatt [name=name]") === "" && await s.inputValue("#blatt [name=laden]") === "");
+  await s.fill("#blatt [name=name]", "Jeans vom Screenshot"); await s.selectOption("#blatt [name=laden]", "bershka"); await bild("bild-teilen"); await s.click("#blatt .haupt");
+  const foto = s.locator("#liste-bershka .posten", { hasText: "vom Screenshot" }).locator("img");
+  pruefe("Bild steht auf der Liste", await foto.count() === 1);
+  const masse = await foto.evaluate(async i => { await i.decode(); return [i.naturalWidth, i.naturalHeight, (await (await fetch(i.src)).blob()).size]; });
+  pruefe("Bild wird verkleinert (" + masse[0] + "×" + masse[1] + ", " + Math.round(masse[2] / 1024) + " KB)", masse[1] === 900 && masse[2] < 200000, masse.join());
+  await s.reload(); await foto.waitFor(); pruefe("Bild bleibt nach Neustart", await foto.count() === 1 && !await s.locator("#blatt").evaluate(d => d.open));
+  await auf("bershka"); pruefe("Bild steht im Katalog", await s.locator(".kachel img").count() === 1);
+  pruefe("Bild überdeckt den Namen nicht", await s.evaluate(() => { const i = document.querySelector(".kachel img"); return i.getBoundingClientRect().bottom <= i.closest(".kachel").querySelector(".kachel-name").getBoundingClientRect().top + 1; })); await s.evaluate(() => scrollTo(0, 0)); await bild("bild-katalog"); await zurListe();
+  await s.locator("#liste-dm .posten-mehr").first().click();
+  await s.setInputFiles("#blatt input[type=file]", { name: "x.png", mimeType: "image/png", buffer: SCREENSHOT }); await s.waitForSelector("#blatt .bild-vorschau"); await s.click("#blatt >> text=Abbrechen");
+  pruefe("Abbrechen speichert kein Bild", await s.locator("#liste-dm img").count() === 0);
+  await s.locator("#liste-dm .posten-mehr").first().click();
+  await s.setInputFiles("#blatt input[type=file]", { name: "x.png", mimeType: "image/png", buffer: SCREENSHOT }); await s.waitForSelector("#blatt .bild-vorschau"); await s.click("#blatt .haupt");
+  pruefe("Eigenes Foto an ein Produkt der Liste hängen", await s.locator("#liste-dm img").count() === 1); await s.evaluate(() => scrollTo(0, 0)); await bild("bild-liste");
+  await s.locator("#liste-dm .posten", { has: s.locator("img") }).locator(".posten-mehr").click(); await s.click("#blatt >> text=Bild entfernen"); await s.click("#blatt .haupt");
+  // Der Browser schreibt im Hintergrund; erst wenn nur noch ein Bild gespeichert ist, neu laden
+  await s.waitForFunction(() => new Promise(ok => { const r = indexedDB.open("einkaufslisten", 1); r.onsuccess = () => { const q = r.result.transaction("bilder").objectStore("bilder").count(); q.onsuccess = () => { r.result.close(); ok(q.result === 1); }; }; }));
+  await s.reload(); await foto.waitFor(); pruefe("Bild entfernen", await s.locator("#liste-dm img").count() === 0);
+  await s.locator("#liste-dm .posten-mehr").first().click(); await s.setInputFiles("#blatt input[type=file]", { name: "kaputt.png", mimeType: "image/png", buffer: Buffer.from("kein Bild") });
+  await s.waitForSelector("#meldung:not([hidden])"); pruefe("Kaputte Datei wird gemeldet", (await s.innerText("#meldung")).includes("lässt sich nicht öffnen")); await s.click("#blatt >> text=Abbrechen");
+  await kontext.setOffline(true); await alsFormular("Barrel Jeans - High Waist | C&A Online-Shop", "https://www.c-and-a.com/de/de/shop/barrel-jeans-high-waist-2268205/1", false); await s.waitForSelector("#blatt[open]");
+  pruefe("Geteilter Link kommt auch auf diesem Weg an, ohne Internet", await s.inputValue("#blatt [name=name]") === "Barrel Jeans - High Waist" && await s.inputValue("#blatt [name=laden]") === "cunda");
+  await kontext.setOffline(false); await s.click("#blatt >> text=Abbrechen");
+  await s.goto(URL0 + "?geteilt=1"); await s.waitForSelector("#meldung:not([hidden])"); pruefe("Leeres Teilen wird gemeldet", (await s.innerText("#meldung")).includes("nichts angekommen"));
 
   await s.setViewportSize({ width: 820, height: 1180 }); await s.goto(URL0 + "#/"); await s.waitForSelector(".listen");
   pruefe("iPad: Listen nebeneinander", await s.evaluate(() => { const [a, c] = document.querySelectorAll(".liste"); return a.getBoundingClientRect().top === c.getBoundingClientRect().top; }));
