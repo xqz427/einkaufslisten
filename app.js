@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 const SPEICHER = "einkaufslisten";
 
 /* ---------- Daten ----------
@@ -38,17 +38,18 @@ function kategorienVon(l) {
   const kats = l.kategorien.map(k => ({
     name: k.name,
     produkte: k.produkte.map(([id, name, bild, marke]) => ({ id, name, bild, marke }))
-      .concat(eigene.filter(e => e.kategorie === k.name).map(e => ({ id: e.id, name: e.name, bild: "🛍️", marke: "Eigenes Produkt" })))
+      .concat(eigene.filter(e => e.kategorie === k.name).map(e => ({ id: e.id, name: e.name, bild: "🛍️", marke: "Eigenes Produkt", link: e.link })))
   }));
   const rest = eigene.filter(e => !l.kategorien.some(k => k.name === e.kategorie));
-  if (rest.length) kats.push({ name: "Eigene", produkte: rest.map(e => ({ id: e.id, name: e.name, bild: "🛍️", marke: "Eigenes Produkt" })) });
+  // Geteilte Produkte stehen ganz vorn: So wächst nach und nach der eigene Katalog.
+  if (rest.length) kats.unshift({ name: "Geteilt", produkte: rest.map(e => ({ id: e.id, name: e.name, bild: "🛍️", marke: "Aus dem Shop geteilt", link: e.link })) });
   return kats;
 }
 function mengeSetzen(l, produkt, menge) {
   const id = l + ":" + produkt.id, alt = aufListe(l, produkt.id);
   if (menge < 1) return aendern("posten", id, { geloescht: true });
   if (alt) return aendern("posten", id, { menge });
-  aendern("posten", id, { laden: l, produkt: produkt.id, name: produkt.name, menge, notiz: "", erledigt: false, geloescht: false, angelegt: Date.now() });
+  aendern("posten", id, { laden: l, produkt: produkt.id, name: produkt.name, menge, notiz: "", link: produkt.link || "", erledigt: false, geloescht: false, angelegt: Date.now() });
 }
 
 /* ---------- Bausteine ---------- */
@@ -70,7 +71,11 @@ function zeichen(pfad) {
   for (const [k, v] of Object.entries({ d: pfad, fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" })) p.setAttribute(k, v);
   s.append(p); return s;
 }
-const PFEIL = "M9 5l7 7-7 7", STIFT = "M4 20h4L19 9l-4-4L4 16v4z";
+const PFEIL = "M9 5l7 7-7 7", STIFT = "M4 20h4L19 9l-4-4L4 16v4z", RAUS = "M8 5H5v14h14v-3M13 5h6v6M19 5l-9 9";
+
+/* ---------- Echter Shop ---------- */
+const shopAdresse = (l, wort) => wort && l.suche ? l.suche + encodeURIComponent(wort) : l.shop;
+const shopKnopf = (text, adresse) => el("a", { klasse: "zum-shop", href: adresse, target: "_blank", rel: "noopener noreferrer" }, text, zeichen(RAUS));
 
 let meldungUhr;
 function melden(text, knopf, tun) {
@@ -122,7 +127,7 @@ function zeigeLaden(l) {
   feld.value = suche;
   feld.addEventListener("input", () => { suche = feld.value; zeigeProdukte(l); });
   $("#inhalt").replaceChildren(
-    el("p", { klasse: "gruss" }, l.gruss), feld,
+    el("p", { klasse: "gruss" }, l.gruss), feld, el("div", { id: "shop" }),
     el("div", { klasse: "reiter", id: "reiter", role: "group", "aria-label": "Kategorien" }),
     el("div", { id: "produkte" }),
     el("button", { klasse: "eigenes", klick: () => eigenesBlatt(l) }, "Eigenes Produkt hinzufügen"),
@@ -138,6 +143,7 @@ function zeigeLaden(l) {
 }
 function zeigeProdukte(l) {
   const wort = suche.trim().toLowerCase();
+  $("#shop").replaceChildren(shopKnopf(wort && l.suche ? "„" + suche.trim() + "“ im echten Shop suchen" : "Echten Shop von " + l.name + " öffnen", shopAdresse(l, suche.trim())));
   // Beim Suchen immer in allen Kategorien suchen
   const kats = kategorienVon(l).filter(k => wort || filter === "Alle" || k.name === filter)
     .map(k => ({ ...k, produkte: k.produkte.filter(p => !wort || (p.name + " " + (p.marke || "")).toLowerCase().includes(wort)) }))
@@ -186,8 +192,10 @@ const feldMit = (text, eingabe) => el("label", { klasse: "feld" }, el("span", {}
 const abbrechen = () => el("button", { type: "button", klick: () => $("#blatt").close() }, "Abbrechen");
 
 function postenBlatt(p) {
+  const l = ladenMit(p.laden);
   $("#blatt").dataset.laden = p.laden;
   blatt(p.name, [
+    shopKnopf(p.link ? "Produkt bei " + l.name + " ansehen" : l.suche ? "Bei " + l.name + " suchen" : "Shop von " + l.name + " öffnen", p.link || shopAdresse(l, p.name)),
     feldMit("Anzahl", el("input", { name: "menge", type: "number", inputmode: "numeric", min: 1, max: 99, required: true, value: p.menge })),
     feldMit("Notiz, zum Beispiel Größe, Farbe oder Marke", el("input", { name: "notiz", maxlength: 120, value: p.notiz, autocomplete: "off" }))
   ], [
@@ -213,6 +221,58 @@ function eigenesBlatt(l) {
     aendern("eigene", id, { laden: l.id, name, kategorie: d.get("kategorie"), geloescht: false });
     mengeSetzen(l.id, { id, name }, 1);
     suche = ""; zeigen(); melden(name + " steht auf der Liste.");
+  });
+}
+
+/* ---------- Teilen: Produkte aus Chrome oder den Laden-Apps annehmen ----------
+   Android öffnet die App mit ?title=…&text=…&url=… . Je nach App steckt der Link im Text,
+   deshalb wird alles durchsucht. Vor dem Speichern lässt sich das Ergebnis korrigieren. */
+function geteiltesLesen(werte) {
+  const alles = ["title", "text", "url"].map(k => (werte.get(k) || "").trim());
+  const link = (alles.join(" ").match(/https?:\/\/[^\s"<>]+/) || [""])[0].replace(/[).,;!]+$/, "");
+  let ort = null;
+  try { ort = new URL(link); } catch (e) { /* kein Link dabei */ }
+  const passt = l => ort && (ort.hostname === l.adresse || ort.hostname.endsWith("." + l.adresse));
+  const laden = LAEDEN.find(passt) || null;
+  const ohneLink = alles.map(t => t.replace(/https?:\/\/\S+/g, "").trim());
+  const name = nameAufraeumen(ohneLink[0]) || nameAufraeumen(ohneLink[1]) || nameAusLink(ort);
+  return { name: name.slice(0, 100), link, laden };
+}
+function nameAufraeumen(t) {
+  return t.replace(/\s*\|\s*(dm\.de|rossmann\.de|C&A[^|]*|H&M[^|]*|Bershka[^|]*|NEW YORKER|Pandora[^|]*)\s*$/i, "")
+    .replace(/\s*(dauerhaft günstig )?online kaufen\s*$/i, "").replace(/\s*\|\s*/g, ", ").replace(/\s+/g, " ").trim();
+}
+function nameAusLink(ort) {
+  if (!ort) return "";
+  let teile;
+  try { teile = decodeURIComponent(ort.pathname).split("/"); } catch (e) { return ""; }
+  const wort = teile.filter(t => /[a-zäöü]{2,}-[a-zäöü]/i.test(t)).sort((a, b) => b.length - a.length)[0] || "";
+  const name = wort.replace(/\.html?$/, "").replace(/-c0p\d+$/, "").replace(/-\d{5,}$/, "").replace(/-/g, " ");
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+function kennungAus(text) {                 // gleicher Link ergibt gleiche Kennung, also keine Doppelten
+  let h = 5381;
+  for (const z of text) h = (h * 33 ^ z.codePointAt(0)) >>> 0;
+  return "geteilt-" + h.toString(36);
+}
+function geteiltesBlatt(g) {
+  const wahl = el("select", { name: "laden", required: true }, g.laden ? null : el("option", { value: "" }, "Bitte wählen"), ...LAEDEN.map(l => el("option", { value: l.id }, l.name)));
+  if (g.laden) wahl.value = g.laden.id;
+  $("#blatt").dataset.laden = g.laden ? g.laden.id : "start";
+  blatt("Geteiltes Produkt", [
+    g.name ? null : el("p", { klasse: "blatt-text" }, "Der Name wurde nicht mitgeschickt. Bitte trag ihn kurz ein."),
+    feldMit("Name", el("input", { name: "name", required: true, maxlength: 100, value: g.name, autocomplete: "off" })),
+    feldMit("Laden", wahl),
+    feldMit("Notiz, zum Beispiel Größe oder Farbe", el("input", { name: "notiz", maxlength: 120, autocomplete: "off" }))
+  ].filter(Boolean), [el("button", { klasse: "haupt" }, "Auf die Liste"), abbrechen()], d => {
+    const name = d.get("name").trim(), l = d.get("laden");
+    if (!name || !l) return false;
+    const id = kennungAus(l + (g.link.split(/[?#]/)[0] || name.toLowerCase()));
+    aendern("eigene", id, { laden: l, name, kategorie: "Geteilt", link: g.link, geloescht: false });
+    if (!aufListe(l, id)) mengeSetzen(l, { id, name, link: g.link }, 1);
+    aendern("posten", l + ":" + id, { name, notiz: d.get("notiz").trim() });
+    zeigen(); $("#liste-" + l)?.scrollIntoView();
+    melden(name + " steht auf der Liste von " + ladenMit(l).name + ".");
   });
 }
 
@@ -247,6 +307,10 @@ addEventListener("hashchange", () => {
 });
 addEventListener("storage", e => { if (e.key === SPEICHER) { daten = laden(); zeigen(); } });
 
+const angekommen = new URLSearchParams(location.search);
+const istGeteilt = ["title", "text", "url"].some(k => angekommen.get(k));
+if (istGeteilt) history.replaceState(null, "", location.pathname);   // sonst käme es beim Neuladen noch einmal
 zeigen();
+if (istGeteilt) geteiltesBlatt(geteiltesLesen(angekommen));
 navigator.storage?.persist?.();            // Gerät bitten, die Listen nicht von selbst zu löschen
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js");

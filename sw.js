@@ -1,6 +1,6 @@
 /* Merkt sich die App auf dem Gerät, damit sie im Laden auch ohne Internet startet.
    VERSION muss zu app.js passen; eine neue Version lädt alle Dateien frisch. */
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 const VORRAT = "einkaufslisten-" + VERSION;
 const DATEIEN = ["./", "index.html", "style.css", "laeden.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 

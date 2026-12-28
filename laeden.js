@@ -6,11 +6,16 @@
 
    Die Kennung kommt je Laden nur einmal vor und bleibt für immer gleich,
    weil sich die Einkaufsliste das Produkt darüber merkt.
+   adresse  daran erkennt die App geteilte Links
+   shop     Startseite des echten Shops
+   suche    Suchadresse des Shops, das Suchwort wird angehängt (New Yorker hat keine)
+
    Nach einer Änderung in app.js und sw.js die VERSION erhöhen. */
 
 const LAEDEN = [
   {
     id: "dm", name: "dm", gruss: "Was brauchst du aus der Drogerie?",
+    adresse: "dm.de", shop: "https://www.dm.de/", suche: "https://www.dm.de/search?query=",
     kategorien: [
       { name: "Pflege", produkte: [
         ["duschgel", "Duschgel", "🚿", "z. B. Balea"],
@@ -61,6 +66,7 @@ const LAEDEN = [
   },
   {
     id: "rossmann", name: "Rossmann", gruss: "Was fehlt zu Hause?",
+    adresse: "rossmann.de", shop: "https://www.rossmann.de/de/", suche: "https://www.rossmann.de/de/search/?text=",
     kategorien: [
       { name: "Pflege", produkte: [
         ["duschgel", "Duschgel", "🚿", "z. B. Isana"],
@@ -114,6 +120,7 @@ const LAEDEN = [
   },
   {
     id: "cunda", name: "C&A", gruss: "Mode für jeden Tag",
+    adresse: "c-and-a.com", shop: "https://www.c-and-a.com/de/de/shop", suche: "https://www.c-and-a.com/de/de/shop/search?q=",
     kategorien: [
       { name: "Oberteile", produkte: [
         ["tshirt", "T-Shirt", "👕"], ["langarm", "Langarmshirt", "👕"], ["top", "Top", "🎽"],
@@ -134,6 +141,7 @@ const LAEDEN = [
   },
   {
     id: "hm", name: "H&M", gruss: "Was suchst du heute?",
+    adresse: "hm.com", shop: "https://www2.hm.com/de_de/index.html", suche: "https://www2.hm.com/de_de/search-results.html?q=",
     kategorien: [
       { name: "Oberteile", produkte: [
         ["tshirt", "T-Shirt", "👕"], ["top", "Top", "🎽"], ["bluse", "Bluse", "👚"], ["hemd", "Hemd", "👔"],
@@ -158,6 +166,7 @@ const LAEDEN = [
   },
   {
     id: "bershka", name: "Bershka", gruss: "Dein nächster Look",
+    adresse: "bershka.com", shop: "https://www.bershka.com/de/", suche: "https://www.bershka.com/de/q/",
     kategorien: [
       { name: "Oberteile", produkte: [
         ["tshirt", "T-Shirt", "👕"], ["croptop", "Crop-Top", "🎽"], ["body", "Body", "🩱"],
@@ -176,6 +185,7 @@ const LAEDEN = [
   },
   {
     id: "newyorker", name: "New Yorker", gruss: "Was kommt in den Schrank?",
+    adresse: "newyorker.de", shop: "https://www.newyorker.de/products/",
     kategorien: [
       { name: "Oberteile", produkte: [
         ["tshirt", "T-Shirt", "👕"], ["top", "Top", "🎽"], ["croptop", "Crop-Top", "🎽"], ["hemd", "Hemd", "👔"],
@@ -190,6 +200,22 @@ const LAEDEN = [
       { name: "Accessoires", produkte: [
         ["tasche", "Tasche", "👜"], ["schmuck", "Schmuck", "💍"], ["guertel", "Gürtel", "➰"],
         ["cap", "Cap", "🧢"], ["sonnenbrille", "Sonnenbrille", "🕶️"], ["schal", "Schal", "🧣"] ] }
+    ]
+  },
+  {
+    id: "pandora", name: "Pandora", gruss: "Was soll funkeln?",
+    adresse: "pandora.net", shop: "https://de.pandora.net/de/", suche: "https://de.pandora.net/de/search?q=",
+    kategorien: [
+      { name: "Charms", produkte: [
+        ["charm", "Charm", "✨"], ["charm-anhaenger", "Charm-Anhänger", "🪩"], ["charm-buchstabe", "Buchstaben-Charm", "🔤"],
+        ["charm-sternzeichen", "Sternzeichen-Charm", "♌"], ["charm-herz", "Herz-Charm", "💖"], ["clip", "Clip oder Zwischenelement", "🔗"] ] },
+      { name: "Armbänder", produkte: [
+        ["charm-armband", "Charm-Armband", "📿"], ["armreif", "Armreif", "⭕"], ["armband", "Armband", "📿"] ] },
+      { name: "Ringe", produkte: [ ["ring", "Ring", "💍"], ["ring-stapel", "Stapelring", "💍"], ["ring-gravur", "Ring mit Gravur", "✍️"] ] },
+      { name: "Ohrringe", produkte: [ ["ohrstecker", "Ohrstecker", "👂"], ["creolen", "Creolen", "➰"], ["ohrhaenger", "Ohrhänger", "💧"] ] },
+      { name: "Ketten", produkte: [ ["kette", "Halskette", "📿"], ["anhaenger", "Kettenanhänger", "💎"] ] },
+      { name: "Geschenke & Pflege", produkte: [
+        ["geschenkset", "Geschenkset", "🎁"], ["gutschein", "Gutschein", "💌"], ["schmuckbox", "Schmuckkästchen", "🗃️"], ["pflege", "Schmuckpflege", "🧼"] ] }
     ]
   }
 ];
