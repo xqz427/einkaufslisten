@@ -1,0 +1,121 @@
+/* Grundfarben der Startseite. Jeder Laden überschreibt sie weiter unten. */
+:root {
+  --grund: #F6F3EE; --flaeche: #FFFFFF; --text: #26222B; --leise: #6A6472; --linie: #E3DDD4;
+  --kopf: #F6F3EE; --kopf-text: #26222B; --akzent: #5B3E96; --akzent-text: #FFFFFF; --bild: #F1ECF8;
+  --rund: 18px; --rund-klein: 12px;
+  --schrift: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --titel-schnitt: 750; --titel-abstand: -.01em; --titel-form: none;
+}
+
+/* ---------- Aussehen je Laden (Farben erinnern an den Laden, keine Logos) ---------- */
+[data-laden=dm]        { --grund:#F3F6FB; --kopf:#FFFFFF; --kopf-text:#002878; --text:#14213D; --leise:#56627A; --linie:#D8E0EE;
+                         --akzent:#002878; --bild:#EAF0FA; --rund:16px; --rund-klein:10px }
+[data-laden=rossmann]  { --grund:#F7F5F5; --kopf:#C3002D; --kopf-text:#FFFFFF; --text:#2B2224; --leise:#6E6163; --linie:#E8DEDF;
+                         --akzent:#C3002D; --bild:#FBEDEF; --rund:10px; --rund-klein:8px }
+[data-laden=cunda]     { --grund:#FFFFFF; --kopf:#FFFFFF; --kopf-text:#0B3B8C; --text:#1B2430; --leise:#5B6675; --linie:#DCE3EC;
+                         --akzent:#0B3B8C; --bild:#EEF3FA; --rund:6px; --rund-klein:6px }
+[data-laden=hm]        { --grund:#FAF9F8; --kopf:#FAF9F8; --kopf-text:#CC071E; --text:#222222; --leise:#666060; --linie:#E0DCD8;
+                         --akzent:#CC071E; --bild:#F0EDEA; --rund:0px; --rund-klein:0px }
+[data-laden=bershka]   { --grund:#FFFFFF; --kopf:#FFFFFF; --kopf-text:#000000; --text:#000000; --leise:#646464; --linie:#D9D9D9;
+                         --akzent:#000000; --bild:#F3F3F3; --rund:0px; --rund-klein:0px;
+                         --titel-schnitt:800; --titel-abstand:.06em; --titel-form:uppercase }
+[data-laden=newyorker] { --grund:#111111; --flaeche:#1D1D1D; --kopf:#000000; --kopf-text:#FFFFFF; --text:#F5F5F5; --leise:#ABABAB; --linie:#383838;
+                         --akzent:#FFFFFF; --akzent-text:#000000; --bild:#2A2A2A; --rund:4px; --rund-klein:4px;
+                         --titel-schnitt:900; --titel-abstand:.03em; --titel-form:uppercase; color-scheme:dark }
+
+* { box-sizing: border-box }
+html, body { margin: 0 }
+body { background: var(--grund); color: var(--text); font: 16px/1.4 var(--schrift); min-height: 100dvh; -webkit-tap-highlight-color: transparent }
+button, input { font: inherit; color: inherit }
+button { cursor: pointer; touch-action: manipulation }
+h1, h2, h3, p, ul { margin: 0; padding: 0 }
+ul { list-style: none }
+[hidden] { display: none !important }
+:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px }
+
+/* ---------- Kopf ---------- */
+.kopf { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; background: var(--kopf); color: var(--kopf-text);
+  padding: calc(8px + env(safe-area-inset-top)) 16px 8px 8px; border-bottom: 1px solid var(--linie) }
+.kopf h1 { font-size: 24px; font-weight: var(--titel-schnitt); letter-spacing: var(--titel-abstand); text-transform: var(--titel-form); line-height: 1.2 }
+.knopf-rund { width: 48px; height: 48px; display: grid; place-items: center; border: 0; background: none; border-radius: 50%; flex: none }
+.kopf .knopf-rund:focus-visible { outline-color: currentColor }
+
+main { max-width: 1100px; margin: 0 auto; padding: 16px 16px calc(100px + env(safe-area-inset-bottom)) }
+
+/* ---------- Startseite ---------- */
+.listen { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start }
+.liste { background: var(--flaeche); color: var(--text); border: 1px solid var(--linie); border-radius: var(--rund); overflow: hidden; scroll-margin-top: 80px }
+.liste-kopf { width: 100%; display: flex; align-items: center; gap: 12px; border: 0; padding: 12px 16px; min-height: 56px; text-align: left;
+  background: var(--kopf); color: var(--kopf-text); border-bottom: 1px solid var(--linie) }
+.liste-kopf h2 { flex: 1; font-size: 20px; font-weight: var(--titel-schnitt); letter-spacing: var(--titel-abstand); text-transform: var(--titel-form) }
+.liste-kopf span { font-size: 14px }
+.liste-kopf svg { flex: none }
+.liste-leer { padding: 14px 16px; color: var(--leise); font-size: 15px }
+.posten { display: flex; align-items: stretch; border-bottom: 1px solid var(--linie) }
+.posten:last-child { border-bottom: 0 }
+.posten label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 4px 10px 16px; min-height: 52px; cursor: pointer }
+.posten input { width: 24px; height: 24px; flex: none; margin: 0; accent-color: var(--akzent) }
+.posten-text { min-width: 0; overflow-wrap: anywhere }
+.posten-text small { display: block; color: var(--leise); font-size: 14px }
+.posten.erledigt .posten-name { text-decoration: line-through; color: var(--leise) }
+.posten-mehr { width: 52px; border: 0; background: none; color: var(--leise); display: grid; place-items: center; flex: none }
+.liste-fuss { border: 0; border-top: 1px solid var(--linie); background: none; width: 100%; padding: 12px 16px; min-height: 48px; color: var(--leise); font-size: 15px; text-align: left }
+
+/* ---------- Laden ---------- */
+.gruss { font-size: 18px; margin-bottom: 12px; text-wrap: balance }
+.suche { width: 100%; height: 48px; padding: 0 16px; border: 1px solid var(--linie); border-radius: var(--rund-klein); background: var(--flaeche); font-size: 16px }
+.suche::placeholder { color: var(--leise); opacity: 1 }
+.reiter { display: flex; gap: 8px; overflow-x: auto; margin: 12px -16px 4px; padding: 4px 16px 8px; scrollbar-width: none }
+.reiter::-webkit-scrollbar { display: none }
+.reiter button { flex: none; min-height: 44px; padding: 0 16px; border: 1px solid var(--linie); border-radius: var(--rund-klein); background: var(--flaeche) }
+.reiter button[aria-pressed=true] { background: var(--akzent); color: var(--akzent-text); border-color: var(--akzent) }
+.kategorie h2 { font-size: 18px; margin: 20px 0 10px; font-weight: var(--titel-schnitt); letter-spacing: var(--titel-abstand); text-transform: var(--titel-form) }
+.kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px }
+.kachel { display: flex; flex-direction: column; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--rund); overflow: hidden }
+.kachel.drauf { border-color: var(--akzent); box-shadow: inset 0 0 0 1px var(--akzent) }
+.kachel-haupt { flex: 1; border: 0; background: none; padding: 0 0 8px; text-align: left; display: flex; flex-direction: column }
+.kachel-bild { display: grid; place-items: center; height: 92px; background: var(--bild); font-size: 42px; line-height: 1; margin: 1px 1px 0; border-radius: var(--rund) var(--rund) 0 0 }
+.kachel-name { padding: 10px 12px 0; font-weight: 600; overflow-wrap: anywhere; hyphens: auto }
+.kachel-marke { padding: 2px 12px 0; color: var(--leise); font-size: 14px }
+.kachel-fuss { display: flex; align-items: center; justify-content: space-between; margin: 0 8px 8px; min-height: 44px }
+.kachel-fuss.neu { border: 1px solid var(--akzent); border-radius: var(--rund-klein); background: none; color: var(--text); justify-content: center; font-weight: 600 }
+.kachel-fuss.menge { background: var(--akzent); color: var(--akzent-text); border-radius: var(--rund-klein) }
+.kachel-fuss.menge button { width: 44px; height: 44px; border: 0; background: none; font-size: 24px; line-height: 1 }
+.kachel-fuss.menge button:focus-visible { outline-color: currentColor; outline-offset: -4px }
+.kachel-fuss.menge b { font-variant-numeric: tabular-nums }
+.eigenes { margin-top: 24px; width: 100%; min-height: 52px; border: 1.5px dashed var(--leise); border-radius: var(--rund-klein); background: none; font-weight: 600; padding: 8px 16px }
+.nichts { color: var(--leise); padding: 24px 0 0 }
+.zur-liste { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); max-width: 480px; margin: 0 auto; min-height: 56px; border: 0;
+  border-radius: var(--rund-klein); background: var(--akzent); color: var(--akzent-text); font-weight: 700; padding: 0 20px; box-shadow: 0 6px 20px rgb(0 0 0 / .28); z-index: 4 }
+
+/* ---------- Menü und Eingabeblatt ---------- */
+dialog { border: 0; padding: 0; color: var(--text); background: var(--flaeche) }
+dialog::backdrop { background: rgb(20 16 26 / .5) }
+.menue { margin: 0; height: 100dvh; max-height: none; width: min(320px, 84vw); max-width: none; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) }
+.menue[open] { animation: rein .18s ease-out }
+@keyframes rein { from { transform: translateX(-100%) } }
+.menue button { width: 100%; min-height: 60px; padding: 0 20px; border: 0; border-bottom: 1px solid var(--linie); background: var(--kopf); color: var(--kopf-text);
+  display: flex; align-items: center; justify-content: space-between; text-align: left; font-size: 19px;
+  font-weight: var(--titel-schnitt); letter-spacing: var(--titel-abstand); text-transform: var(--titel-form) }
+.menue button span { font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none }
+.menue button:focus-visible { outline-offset: -5px; outline-color: currentColor }
+.blatt { width: min(440px, calc(100vw - 24px)); border-radius: var(--rund); padding: 20px; margin: auto }
+.blatt h2 { font-size: 20px; margin-bottom: 14px; overflow-wrap: anywhere }
+.feld { display: block; margin-bottom: 14px }
+.feld span { display: block; font-size: 14px; color: var(--leise); margin-bottom: 4px }
+.feld input, .feld select { width: 100%; height: 48px; font: inherit; color: inherit; font-size: 16px; padding: 0 12px; border: 1px solid var(--leise); border-radius: var(--rund-klein); background: var(--flaeche) }
+.blatt-knoepfe { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px }
+.blatt-knoepfe button { flex: 1 1 auto; min-height: 48px; padding: 0 16px; border-radius: var(--rund-klein); border: 1px solid var(--leise); background: none }
+.blatt-knoepfe .haupt { background: var(--akzent); color: var(--akzent-text); border-color: var(--akzent); font-weight: 700 }
+
+.meldung { position: fixed; left: 16px; right: 16px; bottom: calc(88px + env(safe-area-inset-bottom)); max-width: 440px; margin: 0 auto; z-index: 6; display: flex; align-items: center; gap: 12px;
+  background: #26222B; color: #FFF; border: 1px solid #5A5462; border-radius: 12px; padding: 6px 8px 6px 16px; min-height: 52px }
+.meldung span { flex: 1 }
+.meldung button { min-height: 44px; border: 0; background: none; color: #FFF; font-weight: 700; text-decoration: underline; padding: 0 10px }
+
+@media (min-width: 700px) {
+  main { padding-left: 24px; padding-right: 24px }
+  .reiter { margin-left: -24px; margin-right: -24px; padding-left: 24px; padding-right: 24px }
+  .kacheln { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)) }
+}
+@media (prefers-reduced-motion: reduce) { .menue[open] { animation: none } }
