@@ -1,8 +1,8 @@
 /* Merkt sich die App auf dem Gerät, damit sie im Laden auch ohne Internet startet.
    VERSION muss zu app.js passen; eine neue Version lädt alle Dateien frisch. */
-const VERSION = "0.4.0";
+const VERSION = "0.5.0";
 const VORRAT = "einkaufslisten-" + VERSION;
-const DATEIEN = ["./", "index.html", "style.css", "laeden.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
+const DATEIEN = ["./", "index.html", "style.css", "laeden.js", "app.js", "manifest.webmanifest", "schleife.svg", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 
 self.addEventListener("install", e => e.waitUntil(
   caches.open(VORRAT).then(c => c.addAll(DATEIEN.map(d => new Request(d, { cache: "reload" })))).then(() => self.skipWaiting())));

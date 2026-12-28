@@ -40,6 +40,7 @@ ul { list-style: none }
 .kopf { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; background: var(--kopf); color: var(--kopf-text);
   padding: calc(8px + env(safe-area-inset-top)) 16px 8px 8px; border-bottom: 1px solid var(--linie) }
 .kopf h1 { font-size: 24px; font-weight: var(--titel-schnitt); letter-spacing: var(--titel-abstand); text-transform: var(--titel-form); line-height: 1.2 }
+.schleife { width: 1.25em; height: 1.25em; vertical-align: -.25em }
 .knopf-rund { width: 48px; height: 48px; display: grid; place-items: center; border: 0; background: none; border-radius: 50%; flex: none }
 .kopf .knopf-rund:focus-visible { outline-color: currentColor }
 

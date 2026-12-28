@@ -3,7 +3,7 @@ const { chromium } = require("playwright");
 const http = require("http"), fs = require("fs"), path = require("path");
 const APP = [path.join(__dirname, "..", "app"), path.join(__dirname, "..")].find(p => fs.existsSync(path.join(p, "index.html")));
 const BILDER = process.argv[2];
-const TYP = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+const TYP = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
 let gut = 0, schlecht = 0;
 const pruefe = (name, ok, info = "") => { ok ? gut++ : schlecht++; console.log((ok ? "✓ " : "✗ ") + name + (ok ? "" : "  " + info)); };
 
@@ -40,6 +40,8 @@ const pruefe = (name, ok, info = "") => { ok ? gut++ : schlecht++; console.log((
 
   await s.goto(URL0);
   pruefe("Startseite zeigt sieben Läden", await s.locator(".liste").count() === 7);
+  pruefe("App heißt „Konto sagt NEIN! 🎀“", (await s.innerText("#titel")).trim() === "Konto sagt NEIN!" && await s.locator("#titel img").evaluate(i => i.decode().then(() => i.alt === "🎀")) && await s.title() === "Konto sagt NEIN! 🎀" && JSON.parse(lies("manifest.webmanifest")).name === "Konto sagt NEIN! 🎀");
+  pruefe("Name passt in eine Zeile", (await s.locator("#titel").boundingBox()).height < 40);
   const k = await s.locator("#menue-auf").boundingBox();
   pruefe("Drei Striche oben links", k.x < 20 && k.y < 20);
   await s.click("#menue-auf"); await s.waitForTimeout(300);

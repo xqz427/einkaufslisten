@@ -1,5 +1,6 @@
 "use strict";
-const VERSION = "0.4.0";
+const VERSION = "0.5.0";
+const APPNAME = "Konto sagt NEIN! 🎀";
 const SPEICHER = "einkaufslisten";
 
 /* ---------- Daten ----------
@@ -420,8 +421,9 @@ for (const d of document.querySelectorAll("#menue, #blatt")) d.addEventListener(
 function zeigen() {
   const l = ladenMit(location.hash.slice(2));
   document.body.dataset.laden = l ? l.id : "start";
-  $("#titel").textContent = l ? l.name : "Meine Einkaufslisten";
-  document.title = l ? l.name + " – Einkaufslisten" : "Einkaufslisten";
+  // Eigenes Schleifenbild statt Emoji, weil 🎀 je nach Handy rot statt pink aussieht
+  $("#titel").replaceChildren(...(l ? [l.name] : [APPNAME.replace("🎀", ""), el("img", { klasse: "schleife", src: "schleife.svg", alt: "🎀" })]));
+  document.title = l ? l.name + " – " + APPNAME : APPNAME;
   $("meta[name=theme-color]").content = getComputedStyle(document.body).getPropertyValue("--kopf").trim();
   l ? zeigeLaden(l) : zeigeStart();
 }

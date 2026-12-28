@@ -1,4 +1,4 @@
-# Einkaufslisten
+# Konto sagt NEIN! 🎀
 
 Kleine Web-App für den privaten Gebrauch: Einkaufslisten, getrennt nach Laden. Sie läuft ohne Konto und ohne Server, die Listen bleiben auf dem Gerät.
 
